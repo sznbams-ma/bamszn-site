@@ -16,7 +16,7 @@ const ADMIN_EMAIL = 'sznbams@gmail.com';
 // next to index.html — then put its live address here, for example:
 // 'https://yourdomain.com/bzn-logo.png' or, if using a Netlify
 // preview address, 'https://your-site-name.netlify.app/bzn-logo.png'.
-const LOGO_URL = 'https://www.bamszn.xyz/bzn-logo.png';
+const LOGO_URL = 'https://i.postimg.cc/SKyNPRh4/bzn-logo-(2).png';
 const EMAIL_LOGO_HEADER = `<div style="background:#000000;padding:28px 20px;text-align:center;">
   <img src="${LOGO_URL}" alt="Bam.szn" width="150" style="display:inline-block;border:0;">
 </div>`;
