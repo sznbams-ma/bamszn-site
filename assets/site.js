@@ -568,8 +568,13 @@ function addToBag(id, btn) {
   }
   const qty = selectedQty[id] || 1;
   const existing = bag.find(it => it.id === id && it.size === size);
-  if (existing) existing.qty = Math.min(10, existing.qty + qty);
-  else bag.push({ id, size, qty });
+  const cap = maxQtyFor(id, size);
+  if ((existing ? existing.qty : 0) + qty > cap) {
+    showToast(`Only ${cap} left in size ${size}.`, 'Limited stock');
+    if (existing && existing.qty >= cap) return;
+  }
+  if (existing) existing.qty = Math.min(cap, existing.qty + qty);
+  else bag.push({ id, size, qty: Math.min(cap, qty) });
   saveBag();
 
   if (btn) {
@@ -741,7 +746,9 @@ function changeBagQty(i, dir) {
   if (!bag[i]) return;
   const next = bag[i].qty + dir;
   if (next < 1) { removeBagItem(i); return; }
-  bag[i].qty = Math.min(10, next);
+  const cap = maxQtyFor(bag[i].id, bag[i].size);
+  if (next > cap) showToast(`Only ${cap} left in size ${bag[i].size}.`, 'Limited stock');
+  bag[i].qty = Math.min(cap, next);
   saveBag();
   renderBag();
   updateBagBadge(true);
@@ -797,6 +804,7 @@ function checkoutBag() {
     currency: 'NGN',
     ref: orderRef,
     metadata: {
+      cart: bag.map(it => ({ id: it.id, size: it.size, qty: it.qty })), // read by the order-alert webhook
       custom_fields: [
         { display_name: 'Items',    variable_name: 'items',    value: itemsSummary },
         { display_name: 'Subtotal', variable_name: 'subtotal', value: '₦' + subtotal.toLocaleString() },
@@ -995,3 +1003,39 @@ document.addEventListener('keydown', e => { if (e.key==='Escape') { closeMenu();
 if (document.getElementById('productsGrid')) renderProducts();
 mountBag();
 mountMenu();
+loadLiveStock();
+
+
+/* ════════════════════════════════════════════════════════════
+   LIVE STOCK — counts are set on the private /admin page and
+   lowered automatically after each paid order. A size at 0 is
+   shown as Sold Out; sizes with no count set aren't limited.
+   ════════════════════════════════════════════════════════════ */
+let liveStock = {};
+function maxQtyFor(id, size) {
+  const n = liveStock[id] && liveStock[id][size];
+  return typeof n === 'number' ? Math.min(10, n) : 10;
+}
+function loadLiveStock() {
+  fetch('/api/stock', { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(data => {
+      if (!data || !data.stock) return;
+      liveStock = data.stock;
+      products.forEach(p => {
+        const counts = liveStock[p.id] || {};
+        Object.keys(counts).forEach(size => {
+          if (counts[size] <= 0 && !p.oos.includes(size)) p.oos.push(size);
+        });
+      });
+      // drop sold-out sizes from the bag and trim quantities to what's left
+      const before = JSON.stringify(bag);
+      bag = bag.filter(it => {
+        const p = products.find(x => x.id === it.id);
+        return p && !p.oos.includes(it.size);
+      }).map(it => ({ ...it, qty: Math.min(it.qty, maxQtyFor(it.id, it.size)) }));
+      if (JSON.stringify(bag) !== before) { saveBag(); renderBag(); updateBagBadge(false); }
+      if (document.getElementById('productsGrid')) renderProducts();
+    })
+    .catch(() => {});
+}

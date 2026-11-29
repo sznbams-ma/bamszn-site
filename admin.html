@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Stock & Orders — Bam.szn Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --red:#C00000; --bg:#0a0a0a; --card:#141414; --line:#262626; --text:#f2f2f2; --muted:#8a8a8a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; font-size:15px; min-height:100vh; }
+  .wrap { max-width:960px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-family:'Bebas Neue',sans-serif; font-size:42px; letter-spacing:2px; }
+  h1 span { color:var(--red); }
+  h2 { font-family:'Bebas Neue',sans-serif; font-size:26px; letter-spacing:1.5px; margin:40px 0 12px; }
+  .sub { color:var(--muted); margin:6px 0 24px; line-height:1.5; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:14px; }
+  .login { max-width:380px; margin:12vh auto 0; }
+  input[type=password], input[type=number] { background:#000; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:10px 12px; font:inherit; width:100%; }
+  input:focus { outline:2px solid var(--red); border-color:transparent; }
+  button { background:var(--red); color:#fff; border:0; border-radius:8px; padding:11px 18px; font:500 14px 'DM Sans',sans-serif; letter-spacing:.5px; cursor:pointer; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .product-head { display:flex; justify-content:space-between; gap:10px; align-items:baseline; margin-bottom:12px; flex-wrap:wrap; }
+  .pname { font-weight:700; }
+  .pmeta { color:var(--muted); font-size:13px; }
+  .tag { font-size:11px; text-transform:uppercase; letter-spacing:1px; padding:3px 8px; border-radius:20px; background:#222; color:var(--muted); }
+  .sizes { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:10px; }
+  .size label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; letter-spacing:1px; }
+  .size.low input { border-color:#d98b00; }
+  .size.out input { border-color:var(--red); }
+  .state { font-size:11px; margin-top:3px; height:14px; color:var(--muted); }
+  .size.low .state { color:#f0a500; } .size.out .state { color:#ff4d4d; }
+  .bar { position:sticky; bottom:0; background:rgba(10,10,10,.95); border-top:1px solid var(--line); padding:14px 20px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .msg { color:var(--muted); font-size:14px; min-height:20px; margin-top:10px; }
+  .msg.err { color:#ff4d4d; } .msg.ok { color:#4cd07d; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:400; font-size:12px; text-transform:uppercase; letter-spacing:1px; }
+  .table-wrap { overflow-x:auto; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+
+<div class="wrap login" id="loginView">
+  <h1>BAM<span>.</span>SZN ADMIN</h1>
+  <p class="sub">Enter your admin password to manage stock and see orders.</p>
+  <form class="card" onsubmit="login(event)">
+    <input type="password" id="pw" placeholder="Admin password" autocomplete="current-password" required>
+    <div class="row" style="margin-top:12px;"><button type="submit">Unlock</button></div>
+    <div class="msg" id="loginMsg"></div>
+  </form>
+</div>
+
+<div id="appView" hidden>
+  <div class="wrap">
+    <div class="row" style="justify-content:space-between;">
+      <h1>STOCK <span>&amp;</span> ORDERS</h1>
+      <button class="ghost" onclick="logout()">Lock</button>
+    </div>
+    <p class="sub">Type how many you have of each size and press <b>Save stock</b>. Counts go down automatically after every paid order, and Telegram warns you at 2 left and when a size sells out. Leave a box <b>empty</b> to not track that size (it stays buyable). A size at <b>0</b> shows as Sold Out on the shop.</p>
+
+    <div id="productList"></div>
+
+    <h2>Recent orders</h2>
+    <div class="card table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Ref</th></tr></thead>
+        <tbody id="ordersBody"><tr><td colspan="5" class="pmeta">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="bar">
+    <button id="saveBtn" onclick="saveStock()">Save stock</button>
+    <button class="ghost" id="testBtn" onclick="sendTest()">Send test Telegram alert</button>
+    <div class="msg" id="appMsg" style="width:100%;text-align:center;margin-top:0;"></div>
+  </div>
+</div>
+
+<script>
+const PW_KEY = 'bamszn_admin_pw';
+const LOW = 2;
+let original = {};
+let products = [];
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const naira = n => '₦' + Number(n || 0).toLocaleString();
+const pw = () => sessionStorage.getItem(PW_KEY) || '';
+
+function api(method, body) {
+  return fetch('/api/admin', {
+    method,
+    headers: { 'Authorization': 'Bearer ' + pw(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(async r => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(data.error || ('Error ' + r.status)); e.status = r.status; throw e; }
+    return data;
+  });
+}
+
+function setMsg(id, text, kind) { const el = document.getElementById(id); el.textContent = text; el.className = 'msg' + (kind ? ' ' + kind : ''); }
+
+function login(e) {
+  e.preventDefault();
+  sessionStorage.setItem(PW_KEY, document.getElementById('pw').value);
+  load();
+}
+function logout() { sessionStorage.removeItem(PW_KEY); location.reload(); }
+
+function load() {
+  if (!pw()) return;
+  setMsg('loginMsg', 'Checking…');
+  api('GET').then(data => {
+    document.getElementById('loginView').hidden = true;
+    document.getElementById('appView').hidden = false;
+    products = data.products || [];
+    renderStock(data.stock || {});
+    renderOrders(data.orders || []);
+  }).catch(err => {
+    sessionStorage.removeItem(PW_KEY);
+    document.getElementById('loginView').hidden = false;
+    document.getElementById('appView').hidden = true;
+    setMsg('loginMsg', err.status === 401 ? 'Wrong password.' : err.message, 'err');
+  });
+}
+
+function stateFor(v) {
+  if (v === '') return ['', 'Not tracked'];
+  const n = Number(v);
+  if (n <= 0) return ['out', 'Sold out'];
+  if (n <= LOW) return ['low', 'Low stock'];
+  return ['', 'In stock'];
+}
+
+function renderStock(stock) {
+  original = {};
+  document.getElementById('productList').innerHTML = products.map(p => {
+    const sizes = p.sizes.map(s => {
+      const n = stock[p.id] && stock[p.id][s];
+      const v = typeof n === 'number' ? String(n) : '';
+      original[p.id + '|' + s] = v;
+      const [cls, label] = stateFor(v);
+      return `<div class="size ${cls}">
+        <label for="q-${p.id}-${esc(s)}">${esc(s)}</label>
+        <input type="number" min="0" step="1" inputmode="numeric" id="q-${p.id}-${esc(s)}" data-id="${p.id}" data-size="${esc(s)}" value="${v}" placeholder="—" oninput="onEdit(this)">
+        <div class="state">${label}</div>
+      </div>`;
+    }).join('');
+    return `<div class="card">
+      <div class="product-head">
+        <div><div class="pname">${esc(p.name.trim())}</div><div class="pmeta">${esc(p.edition)} · ${esc(p.ngn)}</div></div>
+        <span class="tag">${p.available === false ? 'Coming soon (not buyable)' : 'On sale'}</span>
+      </div>
+      <div class="sizes">${sizes}</div>
+    </div>`;
+  }).join('');
+}
+
+function onEdit(input) {
+  const wrap = input.parentNode;
+  const [cls, label] = stateFor(input.value.trim());
+  wrap.className = 'size ' + cls;
+  wrap.querySelector('.state').textContent = label;
+}
+
+function saveStock() {
+  const items = [];
+  let bad = false;
+  document.querySelectorAll('#productList input').forEach(inp => {
+    const v = inp.value.trim();
+    if (v !== '' && !(Number.isInteger(Number(v)) && Number(v) >= 0)) bad = true;
+    if (v !== original[inp.dataset.id + '|' + inp.dataset.size]) {
+      items.push({ productId: Number(inp.dataset.id), size: inp.dataset.size, quantity: v === '' ? null : Number(v) });
+    }
+  });
+  if (bad) { setMsg('appMsg', 'Stock counts must be whole numbers, 0 or more.', 'err'); return; }
+  if (!items.length) { setMsg('appMsg', 'Nothing changed.'); return; }
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true; setMsg('appMsg', 'Saving…');
+  api('POST', { action: 'save', items })
+    .then(() => api('GET'))
+    .then(data => { products = data.products || products; renderStock(data.stock || {}); setMsg('appMsg', 'Stock saved. The shop is updated.', 'ok'); })
+    .catch(err => setMsg('appMsg', 'Could not save: ' + err.message, 'err'))
+    .finally(() => { btn.disabled = false; });
+}
+
+function sendTest() {
+  const btn = document.getElementById('testBtn');
+  btn.disabled = true; setMsg('appMsg', 'Sending…');
+  api('POST', { action: 'test' })
+    .then(() => setMsg('appMsg', 'Test message sent — check Telegram.', 'ok'))
+    .catch(err => setMsg('appMsg', 'Telegram failed: ' + err.message, 'err'))
+    .finally(() => { btn.disabled = false; });
+}
+
+function renderOrders(orders) {
+  const body = document.getElementById('ordersBody');
+  if (!orders.length) { body.innerHTML = '<tr><td colspan="5" class="pmeta">No orders yet. Paid orders show up here once the Paystack webhook is connected.</td></tr>'; return; }
+  body.innerHTML = orders.map(o => {
+    const items = (o.items || []).map(it => {
+      const p = products.find(x => x.id === Number(it.id));
+      return `${it.qty} × ${esc(p ? p.name.trim() : '#' + it.id)} (${esc(it.size)})`;
+    }).join('<br>') || '—';
+    const d = new Date(o.created_at);
+    return `<tr>
+      <td>${d.toLocaleDateString()}<br><span class="pmeta">${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span></td>
+      <td>${esc(o.customer_name || '—')}<br><span class="pmeta">${esc(o.phone || '')}${o.delivery_state ? ' · ' + esc(o.delivery_state) : ''}</span></td>
+      <td>${items}</td>
+      <td><b>${naira(o.amount_ngn)}</b></td>
+      <td class="pmeta">${esc(o.reference)}</td>
+    </tr>`;
+  }).join('');
+}
+
+load();
+</script>
+</body>
+</html>
