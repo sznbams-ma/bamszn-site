@@ -174,7 +174,7 @@ document.addEventListener('mousemove', e => {
 // Flat shipping fee added at checkout (Naira) — only applied once a delivery address is entered
 // Shipping fee per Nigerian state (delivery destination) — replaces the old flat fee
 const SHIPPING_RATES = [
-  { state: 'Abuja (FCT)', fee: 5000 },
+  { state: 'Abuja (FCT)', fee: 50 },
   { state: 'Adamawa — Yola', fee: 5000 },
   { state: 'Akwa Ibom — Uyo', fee: 6000 },
   { state: 'Anambra — Awka', fee: 6000 },
