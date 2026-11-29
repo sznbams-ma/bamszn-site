@@ -10,7 +10,7 @@
 
 import crypto from 'node:crypto';
 import { getDatabase } from '@netlify/database';
-import products from '../../assets/products.js';
+import { getProducts } from './utils/catalogue.mjs';
 import { sendTelegram, escTg, naira, LOW_STOCK } from './utils/telegram.mjs';
 
 function validSignature(rawBody, signature) {
@@ -72,7 +72,6 @@ async function recordOrder(order) {
   }
 }
 
-const productName = id => (products.find(p => p.id === id)?.name || `Product #${id}`).trim();
 
 export default async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
@@ -87,6 +86,9 @@ export default async (req) => {
   if (event.event !== 'charge.success' || !event.data) return new Response('Ignored', { status: 200 });
 
   const data = event.data;
+  let products = [];
+  try { products = await getProducts(req); } catch (err) { console.error('Catalogue load failed:', err); }
+  const productName = id => (products.find(p => p.id === id)?.name || `Product #${id}`).trim();
   const { fields, cart } = readMetadata(data);
   const order = {
     reference: String(data.reference),

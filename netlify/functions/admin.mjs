@@ -2,13 +2,13 @@
 // Private API for the /admin stock page. Every request must send the
 // ADMIN_PASSWORD (set in Netlify environment variables) as a Bearer token.
 //
-//   GET  /api/admin                         → { stock, orders } (latest 50 orders)
+//   GET  /api/admin                         → { products, stock, orders } (latest 50 orders)
 //   POST /api/admin { action: 'save', items: [{ productId, size, quantity|null }] }
 //        quantity null/'' = stop tracking that size
 //   POST /api/admin { action: 'test' }      → sends a test Telegram message
 import crypto from 'node:crypto';
 import { getDatabase } from '@netlify/database';
-import products from '../../assets/products.js';
+import { getProducts } from './utils/catalogue.mjs';
 import { sendTelegram } from './utils/telegram.mjs';
 
 function authorised(req) {
@@ -27,6 +27,7 @@ export default async (req) => {
   if (!authorised(req)) return json({ error: 'Wrong password' }, 401);
 
   const db = getDatabase();
+  const products = await getProducts(req);
 
   if (req.method === 'GET') {
     const rows = await db.sql`SELECT product_id, size, quantity FROM stock`;
@@ -35,7 +36,7 @@ export default async (req) => {
     const orders = await db.sql`
       SELECT reference, amount_ngn, customer_name, phone, delivery_state, items, created_at
       FROM orders ORDER BY created_at DESC LIMIT 50`;
-    return json({ stock, orders });
+    return json({ products, stock, orders });
   }
 
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);

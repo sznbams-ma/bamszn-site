@@ -80,11 +80,11 @@
   </div>
 </div>
 
-<script src="/assets/products.js"></script>
 <script>
 const PW_KEY = 'bamszn_admin_pw';
 const LOW = 2;
 let original = {};
+let products = [];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const naira = n => '₦' + Number(n || 0).toLocaleString();
@@ -117,6 +117,7 @@ function load() {
   api('GET').then(data => {
     document.getElementById('loginView').hidden = true;
     document.getElementById('appView').hidden = false;
+    products = data.products || [];
     renderStock(data.stock || {});
     renderOrders(data.orders || []);
   }).catch(err => {
@@ -182,7 +183,7 @@ function saveStock() {
   btn.disabled = true; setMsg('appMsg', 'Saving…');
   api('POST', { action: 'save', items })
     .then(() => api('GET'))
-    .then(data => { renderStock(data.stock || {}); setMsg('appMsg', 'Stock saved. The shop is updated.', 'ok'); })
+    .then(data => { products = data.products || products; renderStock(data.stock || {}); setMsg('appMsg', 'Stock saved. The shop is updated.', 'ok'); })
     .catch(err => setMsg('appMsg', 'Could not save: ' + err.message, 'err'))
     .finally(() => { btn.disabled = false; });
 }
