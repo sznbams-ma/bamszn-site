@@ -328,7 +328,7 @@ function renderProducts() {
         <div class="product-footer">
           <div class="product-price">${p.price}<small>${p.ngn}</small></div>
           <div class="product-sizes">
-            ${p.sizes.slice(0,3).map(s=>`<div class="size-dot">${s}</div>`).join('')}
+            ${p.sizes.slice(0,3).map(s=>`<div class="size-dot ${p.oos.includes(s)?'oos':''}" title="${p.oos.includes(s)?'Sold out':''}">${s}</div>`).join('')}
             ${p.sizes.length>3?`<div class="size-dot">+${p.sizes.length-3}</div>`:''}
           </div>
         </div>
@@ -419,8 +419,9 @@ function openProduct(id) {
   const sizeHtml = p.sizes.map(s => {
     const oos = p.oos.includes(s);
     return `<button class="size-btn ${oos?'oos':''} ${selectedSizes[id]===s?'selected':''}"
-      ${oos ? 'disabled' : `onclick="selectSize(${id},'${s}',this)"`}>${s}</button>`;
+      ${oos ? `disabled title="Size ${s} is sold out" aria-label="Size ${s}, sold out"` : `onclick="selectSize(${id},'${s}',this)"`}><span class="sz">${s}</span>${oos ? '<small>Sold out</small>' : ''}</button>`;
   }).join('');
+  if (selectedSizes[id] && p.oos.includes(selectedSizes[id])) selectedSizes[id] = null;
 
   const unavailable = p.available === false;
 
@@ -431,6 +432,7 @@ function openProduct(id) {
        </div>`
     : `<div class="modal-section-label">Select Size</div>
       <div class="size-grid" id="sizeGrid-${id}">${sizeHtml}</div>
+      <div class="size-stock-note" id="sizeNote-${id}">${sizeNoteFor(id, selectedSizes[id])}</div>
       <div class="modal-section-label">Quantity</div>
       <div class="qty-stepper modal-qty">
         <button onclick="stepModalQty(${id},-1)" aria-label="Decrease quantity">−</button>
@@ -472,9 +474,24 @@ function selectSize(id, size, btn) {
   selectedSizes[id] = size;
   document.querySelectorAll(`#sizeGrid-${id} .size-btn`).forEach(b => b.classList.remove('selected'));
   btn.classList.add('selected');
+  const note = document.getElementById(`sizeNote-${id}`);
+  if (note) note.innerHTML = sizeNoteFor(id, size);
+  // don't let the quantity go above what's left in this size
+  const cap = maxQtyFor(id, size);
+  if ((selectedQty[id] || 1) > cap) {
+    selectedQty[id] = cap;
+    const q = document.getElementById(`modalQty-${id}`);
+    if (q) q.textContent = cap;
+  }
+}
+// "Only 2 left" hint under the size buttons when the picked size is running low
+function sizeNoteFor(id, size) {
+  const n = size && liveStock[id] && liveStock[id][size];
+  return typeof n === 'number' && n > 0 && n <= 3 ? `Only ${n} left in size ${size}` : '';
 }
 function stepModalQty(id, dir) {
-  selectedQty[id] = Math.min(10, Math.max(1, (selectedQty[id] || 1) + dir));
+  const cap = selectedSizes[id] ? maxQtyFor(id, selectedSizes[id]) : 10;
+  selectedQty[id] = Math.min(cap, Math.max(1, (selectedQty[id] || 1) + dir));
   const el = document.getElementById(`modalQty-${id}`);
   if (el) { el.textContent = selectedQty[id]; popEl(el); }
 }
