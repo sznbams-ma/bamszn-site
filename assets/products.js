@@ -76,3 +76,6 @@ const products = [
     imgSrc2:'', swatch:'#C00000'
   },
 ];
+
+// Lets the Netlify Functions (server side) read the same catalogue.
+if (typeof module !== 'undefined' && module.exports) module.exports = products;
