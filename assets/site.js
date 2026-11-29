@@ -193,17 +193,7 @@ const products = [
     imgSrc2:'', swatch:'#f0ede8'
   },
   {
-    id:3, category:'tee', badge:'ltd',
-    name:'bamszn midnight crush ', edition:'Signature Edition',
-    price:'$18.08', ngn:'₦25,000', amountNGN:25000, payLink:'',
-    desc:"Soft on the eye, tough in the game. Limited run — once it's gone, it's gone.",
-    sizes:['S','M','L','XL'], oos:[], available:false,
-    material:'100% Premium Cotton, Midnight blue', fit:'Slim / Bodycon',
-    imgSrc:'https://i.postimg.cc/Z5NFz5cz/copy-67E974A1-0A34-4329-BB50-80B29AF48DD3.png',
-    imgSrc2:'https://i.postimg.cc/JnrbXcWs/copy-1F5E2FCB-EFA1-490B-8FF6-1D4EFCBABCEA.png', swatch:'#d4a0a0'
-  },
-  {
-    id:4, category:'polo', badge:'ltd',
+    id:3, category:'polo', badge:'ltd',
     name:'Pink bam.szn Polo', edition:'New Edition',
     price:'$36.15', ngn:'₦48,000', amountNGN:48000, payLink:'',
     desc:'The everyday essential. cut in pink. Wear it alone, layer it — this one works every time.',
@@ -211,6 +201,16 @@ const products = [
     material:'250gsm Heavyweight Cotton', fit:'Regular / Fit',
     imgSrc:'https://i.postimg.cc/W1C2dHPk/IMG-1833.png',
     imgSrc2:'', swatch:'#111'
+  },
+  {
+     id:4, category:'tee', badge:'ltd',
+    name:'bamszn midnight crush ', edition:'Signature Edition',
+    price:'$18.08', ngn:'₦25,000', amountNGN:25000, payLink:'',
+    desc:"Soft on the eye, tough in the game. Limited run — once it's gone, it's gone.",
+    sizes:['S','M','L','XL'], oos:[], available:false,
+    material:'100% Premium Cotton, Midnight blue', fit:'Slim / Bodycon',
+    imgSrc:'https://i.postimg.cc/Z5NFz5cz/copy-67E974A1-0A34-4329-BB50-80B29AF48DD3.png',
+    imgSrc2:'https://i.postimg.cc/JnrbXcWs/copy-1F5E2FCB-EFA1-490B-8FF6-1D4EFCBABCEA.png', swatch:'#d4a0a0'
   },
   {
     id:5, category:'tee', badge:null,
